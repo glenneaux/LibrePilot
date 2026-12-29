@@ -78,6 +78,24 @@ void XplaneSimulator9::setupUdpPorts(const QString & host, int inPort, int outPo
 {
     Q_UNUSED(outPort);
 
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) {
+        if (!inSocket->bind(QHostAddress::LocalHost, 6756, QUdpSocket::DontShareAddress)
+            || !outSocket->bind(QHostAddress(QHostAddress::LocalHost), quint16(0))) {
+            emit processOutput("Cannot open local helicopter HITL ports");
+            return;
+        }
+        connect(outSocket, &QUdpSocket::readyRead, this, [this]() {
+            while (outSocket->hasPendingDatagrams()) {
+                QHostAddress peer;
+                quint16 port;
+                char reply[61];
+                const qint64 size = outSocket->readDatagram(reply, sizeof(reply), &peer, &port);
+                if (size == 60 && peer == QHostAddress::LocalHost && port == 9025)
+                    inSocket->writeDatagram(reply, size, QHostAddress::LocalHost, 49000);
+            }
+        });
+        return;
+    }
     inSocket->bind(QHostAddress(host), inPort);
     // outSocket->bind(QHostAddress(host), outPort);
     resetInitialHomePosition();
@@ -85,6 +103,10 @@ void XplaneSimulator9::setupUdpPorts(const QString & host, int inPort, int outPo
 
 bool XplaneSimulator9::setupProcess()
 {
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) {
+        emit processOutput("Blade 360 • X-Plane 9 DATA on localhost:6756 • GCS forwards IMU and pilot inputs to simposix and returns actuator commands.");
+        return true;
+    }
     emit processOutput(QString("Please start X-Plane manually, and make sure it is setup to output its ") +
                        "data to host " + settings.hostAddress + " UDP port " + QString::number(settings.inPort));
 
@@ -96,6 +118,7 @@ bool XplaneSimulator9::setupProcess()
  */
 void XplaneSimulator9::transmitUpdate()
 {
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) return;
     if (settings.manualControlEnabled) {
         // Read ActuatorDesired from autopilot
         ActuatorDesired::DataFields actData = actDesired->getData();
@@ -212,18 +235,33 @@ void XplaneSimulator9::processUpdate(const QByteArray & dataBuf)
     float pitchRate_rad = 0;
     float yawRate_rad   = 0;
 
-    // QString str;
-    QByteArray & buf    = const_cast<QByteArray &>(dataBuf);
+    const bool heli = !qgetenv("LP_LIVE_3D").isEmpty();
+    float pilot[8] = {};
+    if (heli) {
+        const quint32 ids[] = {18, 17, 21, 4, 100};
+        if (dataBuf.size() != 185 || !dataBuf.startsWith("DATA")) return;
+        for (int i = 0; i < 5; i++) {
+            const char *group = dataBuf.constData() + 5 + 36*i;
+            if (memcmp(group, &ids[i], 4)) return;
+            for (int j = 0; j < 8; j++) {
+                float value;
+                memcpy(&value, group + 4 + 4*j, 4);
+                if (!qIsFinite(value)) return;
+                if (i == 4) pilot[j] = value;
+            }
+        }
+    }
+    QByteArray buf = dataBuf;
     QString data(buf);
 
     if (data.left(4) == "DATA") { // check type of packet
         buf.remove(0, 5);
-        if (dataBuf.size() % 36) {
+        if (buf.isEmpty() || buf.size() % 36) {
             qDebug() << ("incorrect length of UDP packet: " + buf);
             return; // incorrect length of struct
         }
         // check correctness of data length, length must be multiple of (id_size+8*float_size)=4+8*4=36
-        int channelCounter = dataBuf.size() / 36;
+        int channelCounter = buf.size() / 36;
         do {
             switch (buf[0]) { // switch by id
             case XplaneSimulator9::LatitudeLongitudeAltitude:
@@ -328,6 +366,15 @@ void XplaneSimulator9::processUpdate(const QByteArray & dataBuf)
         out.accY      = accY;
         out.accZ      = -accZ;
 
+        if (heli) {
+            // Truth angles stay in GCS. Send IMU, barometer, NED and pilot channels only.
+            const float sample[] = {pilot[0], out.accX, out.accY, out.accZ, -out.dstD,
+                pilot[7], 0, 0, out.rollRate, out.pitchRate, out.yawRate,
+                out.dstN, out.dstE, out.dstD, out.velNorth, out.velEast, out.velDown,
+                pilot[1], pilot[2], pilot[3], pilot[4], pilot[5], pilot[6]};
+            outSocket->writeDatagram(reinterpret_cast<const char *>(sample), sizeof(sample),
+                                     QHostAddress::LocalHost, 9025);
+        }
         updateUAVOs(out);
     }
     // issue manual update

@@ -90,6 +90,7 @@ static uint32_t systemIdentTimeVal = 0;
 // Private functions
 #ifdef USE_SIM_POSIX
 extern bool heliSimEnabled(void);
+extern bool heliSimLive(void);
 #endif
 static void stabilizationInnerloopTask();
 static void GyroStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev);
@@ -285,7 +286,7 @@ static void stabilizationInnerloopTask()
     dT = PIOS_DELTATIME_GetAverageSeconds(&timeval);
 #ifdef USE_SIM_POSIX
     if (heliSimEnabled()) {
-        dT = 0.002f;
+        dT = heliSimLive() ? 0.005f : 0.002f;
     }
 #endif
 

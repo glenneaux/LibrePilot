@@ -77,7 +77,7 @@ void TelemetryManager::start(QIODevice *dev)
 
 void TelemetryManager::onStart()
 {
-    if (qgetenv("LP_HELI_SITL") == "1") {
+    if (qgetenv("LP_HELI_SITL") == "1" && qgetenv("LP_LIVE_3D").isEmpty()) {
         auto *attitude = AttitudeState::GetInstance(m_uavobjectManager);
         if (attitude) {
             connect(attitude, &UAVObject::objectUpdated, this, [attitude](UAVObject *) {

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LibrePilot • Blade 360 flight range</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#294556;color:white;font:14px system-ui;overflow:hidden;user-select:none}canvas{display:block;touch-action:none}
+header,footer,aside,#dials{position:fixed;display:flex;align-items:center;gap:12px}header,footer{left:2vw;right:2vw;justify-content:space-between}header{top:18px}footer{bottom:20px;align-items:end}
+.bar,.stick{background:#0d1d29e8;border:1px solid #ffffff38;border-radius:14px;box-shadow:0 5px 20px #001b3428;padding:12px 16px}
+b{font-weight:700}small,label{color:#bbced8;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;display:block;margin-bottom:4px}
+strong{color:#ffb35b}#link{color:#83f9cd}button{font:600 13px system-ui;background:#304453;border:0;color:white;padding:10px 14px;border-radius:8px;cursor:pointer}button:hover{background:#526877}#motor{background:#ffad51;color:#172535}button:disabled{opacity:.6}
+aside{top:98px;left:2vw;display:grid;gap:14px}aside b{font:600 21px monospace}aside small{margin:0}#dials{top:98px;right:2vw;font:13px monospace;display:block;text-align:right;line-height:1.7}
+.stick{padding:10px;text-align:center}.pad{width:clamp(92px,12vw,150px);aspect-ratio:1;border-radius:10px;background:linear-gradient(90deg,transparent 49.5%,#ffffff44 50%,transparent 50.5%),linear-gradient(transparent 49.5%,#ffffff44 50%,transparent 50.5%),#091a26;position:relative;border:1px solid #65808a;margin:8px 0;touch-action:none;cursor:crosshair}
+i{position:absolute;width:18px;height:18px;background:#ffae51;border:3px solid #ffe2bb;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+#help{text-align:center;font-size:13px;line-height:1.8}#mode{font-weight:700;font-size:17px}#err{position:fixed;top:40%;width:100%;text-align:center}
+@media(max-width:760px),(max-height:550px){header{top:5px}.bar,.stick{padding:6px}button{padding:7px}aside,#dials{top:75px;font-size:11px}aside{gap:4px}aside b{font-size:15px}footer{bottom:5px}.pad{width:84px}#help,small,label{font-size:9px}.wide{display:none}}
+</style>
+<header><div class="bar"><small>LibrePilot  /  SITL  •  Blade 360</small><b id="link">Connecting to GCS…</b></div>
+<div class="bar"><button id="motor" disabled>Start motor</button> <button id="pause">Pause</button> <button id="reset">Reset</button> <button id="cam">Pilot</button></div></header>
+<aside class="bar"><div><small>Rotor rpm</small><b id="rpm">0</b></div><div><small>Height m</small><b id="alt">0.00</b></div><div><small>Climb m/s</small><b id="vz">0.00</b></div><div><small>Collective</small><b id="coll">0%</b></div></aside>
+<div class="bar" id="dials"></div>
+<footer><div class="stick"><label>Yaw · collective</label><div class="pad" id="left"><i></i></div>A D &nbsp; / &nbsp; W S</div>
+<div class="bar" id="help"><strong id="mode">Waiting for firmware</strong><br><span id="guide">Start motor, then raise collective slowly</span><br><span class="wide">Space motor &nbsp; · &nbsp; H 43% &nbsp; · &nbsp; P pause &nbsp; · &nbsp; R reset &nbsp; · &nbsp; C camera<br>Drag sticks to fly &nbsp; / &nbsp; Drag scene to orbit &nbsp; / &nbsp; Scroll to zoom</span></div>
+<div class="stick"><label>Roll · pitch</label><div class="pad" id="right"><i></i></div>Arrow keys</div></footer>
+<div id="err"></div>
+<script type="module" src="/view.js"></script></html>

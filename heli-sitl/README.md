@@ -1,5 +1,9 @@
 # LibrePilot helicopter SITL
 
+For interactive flight with GCS injecting sensors, run **Start-Live.cmd**. See the [3D flight guide](live/README.md) for dependencies, controls, routing and test results. The scripted comparison below uses a separate, older direct feedback path.
+
+## Scripted comparison
+
 Run **Start-LibrePilot.cmd** from the Windows project directory, or use `wsl.exe -d Ubuntu -- bash lp/launch.sh`. Choose **Flight data**. A scripted Blade 360 flight starts automatically. The helicopter lifts off at 18 s, rolls at 21 s and pitches at 23 s. After 27 simulated seconds the firmware exits and GCS stays open. Close GCS before launching again. The simulation uses a temporary settings directory. No transmitter, flight controller or X-Plane is needed. The app is a Linux source build displayed on Windows via WSLg. There is no native Windows installation.
 
 ## Scope

@@ -35,7 +35,7 @@ IPConnectionConfiguration::IPConnectionConfiguration(QString classId, QSettings 
 {
     if (qgetenv("LP_HELI_SITL") == "1") {
         m_hostName = "127.0.0.1";
-        m_port = 9000;
+        m_port = qgetenv("LP_LIVE_3D").isEmpty() ? 9000 : 9020;
         m_useTCP = false;
         return;
     }

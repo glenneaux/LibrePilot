@@ -237,12 +237,16 @@ void Simulator::receiveUpdate()
                                &sender, &senderPort);
         // QString datastr(datagram);
         // Process incomming data
+        if (!qgetenv("LP_LIVE_3D").isEmpty()
+            && (sender != QHostAddress::LocalHost || senderPort != 49000)) continue;
         processUpdate(datagram);
     }
 }
 
 void Simulator::setupObjects()
 {
+    // simposix owns the estimator and controller objects. X-Plane9 forwards sensors separately.
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) return;
     if (settings.gcsReceiverEnabled) {
         setupInputObject(actCommand, settings.minOutputPeriod); // Input to the simulator
         setupOutputObject(gcsReceiver, settings.minOutputPeriod);
@@ -402,7 +406,7 @@ void Simulator::updateUAVOs(Output2Hardware out)
 
     /*******************************/
     HomeLocation::DataFields homeData = posHome->getData();
-    if (!once) {
+    if (!once && qgetenv("LP_LIVE_3D").isEmpty()) {
         // Upon startup, we reset the HomeLocation object to
         // the plane's location:
         memset(&homeData, 0, sizeof(HomeLocation::DataFields));
@@ -443,6 +447,7 @@ void Simulator::updateUAVOs(Output2Hardware out)
     groundTruthData.AngleOfAttack  = out.angleOfAttack;
     groundTruthData.AngleOfSlip    = out.angleOfSlip;
 
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) initN = initE = initD = 0;
     groundTruthData.PositionNED[0] = out.dstN - initN;
     groundTruthData.PositionNED[1] = out.dstE - initD;
     groundTruthData.PositionNED[2] = out.dstD - initD;
@@ -456,6 +461,16 @@ void Simulator::updateUAVOs(Output2Hardware out)
     groundTruthData.RPY[0] = out.heading;
 
     // Set UAVO
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) {
+        groundTruthData.PositionNED[0] = out.dstN;
+        groundTruthData.PositionNED[1] = out.dstE;
+        groundTruthData.PositionNED[2] = out.dstD;
+        groundTruthData.RPY[0] = out.roll;
+        groundTruthData.RPY[1] = out.pitch;
+        groundTruthData.RPY[2] = out.heading;
+        groundTruth->setData(groundTruthData);
+        return;
+    }
     groundTruth->setData(groundTruthData);
 
 /*******************************/

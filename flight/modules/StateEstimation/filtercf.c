@@ -256,6 +256,14 @@ static filterResult complementaryFilter(struct data *this, float gyro[3], float 
         AttitudeStateData attitudeState; // base on previous state
         AttitudeStateGet(&attitudeState);
         this->init = UNDONE;
+#ifdef USE_SIM_POSIX
+        // The simulated IMU is calibrated and starts level at every reset.
+        extern bool heliSimLive(void);
+        if (heliSimLive()) {
+            this->init = RUN;
+            this->rollPitchBiasRate = 0;
+        }
+#endif
 
         // Set initial attitude. Use accels to determine roll and pitch, rotate magnetic measurement accordingly,
         // so pseudo "north" vector can be estimated even if the board is not level
@@ -350,6 +358,10 @@ static filterResult complementaryFilter(struct data *this, float gyro[3], float 
     // Compute the dT using the cpu clock
     dT = PIOS_DELAY_DiffuS(this->timeval) / 1000000.0f;
     this->timeval = PIOS_DELAY_GetRaw();
+#ifdef USE_SIM_POSIX
+    extern bool heliSimLive(void);
+    if (heliSimLive()) dT = 0.005f;
+#endif
     if (dT < 0.001f) { // safe bounds
         dT = 0.001f;
     }

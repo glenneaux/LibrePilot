@@ -74,6 +74,7 @@ static bool rollMax  = false;
 // Private functions
 #ifdef USE_SIM_POSIX
 extern bool heliSimEnabled(void);
+extern bool heliSimLive(void);
 #endif
 static void stabilizationOuterloopTask();
 static void GyroStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev);
@@ -124,7 +125,7 @@ static void stabilizationOuterloopTask()
     float dT    = PIOS_DELTATIME_GetAverageSeconds(&timeval);
 #ifdef USE_SIM_POSIX
     if (heliSimEnabled()) {
-        dT = 0.008f;
+        dT = heliSimLive() ? 0.010f : 0.008f;
     }
 #endif
     StabilizationStatusOuterLoopOptions newThrustMode = StabilizationStatusOuterLoopToArray(enabled)[STABILIZATIONSTATUS_OUTERLOOP_THRUST];
@@ -392,7 +393,11 @@ static void AttitudeStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev)
     // to reduce CPU utilization, outer loop is not executed on every state update
     static uint8_t cpusaver = 0;
 
-    if ((cpusaver++ % OUTERLOOP_SKIPCOUNT) == 0) {
+    unsigned skip = OUTERLOOP_SKIPCOUNT;
+#ifdef USE_SIM_POSIX
+    if (heliSimLive()) skip = 2;
+#endif
+    if ((cpusaver++ % skip) == 0) {
 #endif
     // this does not need mutex protection as both eventdispatcher and stabi run in same callback task!
     AttitudeStateGet(&attitude);

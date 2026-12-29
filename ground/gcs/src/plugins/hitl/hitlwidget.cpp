@@ -30,6 +30,7 @@
 
 #include <hitlplugin.h>
 #include <simulator.h>
+#include <QTimer>
 #include "uavobjectmanager.h"
 #include "coreplugin/icore.h"
 #include "coreplugin/threadmanager.h"
@@ -62,6 +63,9 @@ HITLWidget::HITLWidget(QWidget *parent)
     widget->apLabel->setText(strAutopilotDisconnected);
     widget->simLabel->setText(strSimulatorDisconnected);
 
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) {
+        QTimer::singleShot(750, this, SLOT(startButtonClicked()));
+    }
     connect(widget->startButton, SIGNAL(clicked()), this, SLOT(startButtonClicked()));
     connect(widget->stopButton, SIGNAL(clicked()), this, SLOT(stopButtonClicked()));
     connect(widget->buttonClearLog, SIGNAL(clicked()), this, SLOT(buttonClearLogClicked()));
@@ -78,6 +82,14 @@ void HITLWidget::startButtonClicked()
 
     qDebug() << "Main Thread: " << mainThread;
 
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) {
+        settings.simulatorId = "X-Plane9";
+        settings.hostAddress = settings.remoteAddress = "127.0.0.1";
+        settings.inPort = 6756;
+        settings.outPort = 49000;
+        settings.manualControlEnabled = false;
+        settings.addNoise = false;
+    }
     // Allow only one instance per simulator
     if (Simulator::Instances().indexOf(settings.simulatorId) != -1) {
         widget->textBrowser->append(settings.simulatorId + " alreary started!");

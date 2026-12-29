@@ -326,6 +326,9 @@ static inline int32_t maxint32_t(int32_t a, int32_t b)
  */
 int32_t StateEstimationInitialize(void)
 {
+#ifdef USE_SIM_POSIX
+    AccelSensorInitialize();
+#endif
     GyroSensorInitialize();
     MagSensorInitialize();
     AuxMagSensorInitialize();
@@ -346,14 +349,20 @@ int32_t StateEstimationInitialize(void)
     HomeLocationConnectCallback(&criticalConfigUpdatedCb);
     AuxMagSettingsConnectCallback(&criticalConfigUpdatedCb);
 
-    GyroSensorConnectCallback(&sensorUpdatedCb);
-    AccelSensorConnectCallback(&sensorUpdatedCb);
-    MagSensorConnectCallback(&sensorUpdatedCb);
-    BaroSensorConnectCallback(&sensorUpdatedCb);
-    AirspeedSensorConnectCallback(&sensorUpdatedCb);
-    AuxMagSensorConnectCallback(&sensorUpdatedCb);
-    GPSVelocitySensorConnectCallback(&sensorUpdatedCb);
-    GPSPositionSensorConnectCallback(&sensorUpdatedCb);
+#ifdef USE_SIM_POSIX
+    extern bool heliSimLive(void);
+    if (!heliSimLive())
+#endif
+    {
+        GyroSensorConnectCallback(&sensorUpdatedCb);
+        AccelSensorConnectCallback(&sensorUpdatedCb);
+        MagSensorConnectCallback(&sensorUpdatedCb);
+        BaroSensorConnectCallback(&sensorUpdatedCb);
+        AirspeedSensorConnectCallback(&sensorUpdatedCb);
+        AuxMagSensorConnectCallback(&sensorUpdatedCb);
+        GPSVelocitySensorConnectCallback(&sensorUpdatedCb);
+        GPSPositionSensorConnectCallback(&sensorUpdatedCb);
+    }
 
     uint32_t stack_required = STACK_SIZE_BYTES;
     // Initialize Filters

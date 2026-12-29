@@ -28,6 +28,8 @@
  */
 
 #include "connectionmanager.h"
+#include <QUdpSocket>
+#include <QElapsedTimer>
 
 #include <aggregation/aggregate.h>
 #include <coreplugin/iconnection.h>
@@ -91,6 +93,36 @@ ConnectionManager::ConnectionManager(Internal::MainWindow *mainWindow) :
     layout->addWidget(new QLabel(tr("Connections:")), 0, Qt::AlignVCenter);
     layout->addWidget(m_availableDevList, 0, Qt::AlignVCenter);
     layout->addWidget(m_connectBtn, 0, Qt::AlignVCenter);
+    // Independent of UAVTalk. Only local simulator sessions have this control.
+    if (!qgetenv("LP_LIVE_3D").isEmpty()) {
+        auto *link = new QUdpSocket(this);
+        link->connectToHost(QHostAddress::LocalHost, 9022);
+        auto *info = new QLabel("Sim offline", this);
+        auto *toggle = new QPushButton("Pause", this);
+        auto *reset = new QPushButton("Reset", this);
+        layout->addWidget(info);
+        layout->addWidget(toggle);
+        layout->addWidget(reset);
+        auto *ping = new QTimer(this);
+        auto *expiry = new QTimer(this);
+        expiry->setSingleShot(true);
+        connect(ping, &QTimer::timeout, this, [link]() { link->write("status"); });
+        connect(expiry, &QTimer::timeout, this, [info]() { info->setText("Sim offline"); });
+        connect(toggle, &QPushButton::clicked, this, [link]() { link->write("toggle"); });
+        connect(reset, &QPushButton::clicked, this, [link]() { link->write("reset"); });
+        connect(link, &QUdpSocket::readyRead, this, [=]() {
+            while (link->hasPendingDatagrams()) {
+                char data[100];
+                const auto n = link->readDatagram(data, sizeof(data));
+                if (n <= 0) break;
+                const QByteArray msg(data, n);
+                info->setText(QString::fromLatin1(msg));
+                toggle->setText(msg.startsWith("Paused") ? "Resume" : "Pause");
+                expiry->start(1800);
+            }
+        });
+        ping->start(300);
+    }
 
     QObject::connect(m_connectBtn, SIGNAL(clicked()), this, SLOT(onConnectClicked()));
     QObject::connect(m_availableDevList, SIGNAL(currentIndexChanged(int)), this, SLOT(onDeviceSelectionChanged(int)));
