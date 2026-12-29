@@ -33,6 +33,12 @@
 IPConnectionConfiguration::IPConnectionConfiguration(QString classId, QSettings &settings, QObject *parent) :
     IUAVGadgetConfiguration(classId, parent)
 {
+    if (qgetenv("LP_HELI_SITL") == "1") {
+        m_hostName = "127.0.0.1";
+        m_port = 9000;
+        m_useTCP = false;
+        return;
+    }
     m_hostName = settings.value("HostName", "").toString();
     m_port     = settings.value("Port", 9000).toInt();
     m_useTCP   = settings.value("UseTCP", true).toInt();

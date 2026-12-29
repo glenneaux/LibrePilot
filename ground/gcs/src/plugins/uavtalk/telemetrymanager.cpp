@@ -27,6 +27,7 @@
  */
 
 #include "telemetrymanager.h"
+#include <attitudestate.h>
 #include "telemetry.h"
 #include "telemetrymonitor.h"
 #include <extensionsystem/pluginmanager.h>
@@ -76,6 +77,14 @@ void TelemetryManager::start(QIODevice *dev)
 
 void TelemetryManager::onStart()
 {
+    if (qgetenv("LP_HELI_SITL") == "1") {
+        auto *attitude = AttitudeState::GetInstance(m_uavobjectManager);
+        if (attitude) {
+            connect(attitude, &UAVObject::objectUpdated, this, [attitude](UAVObject *) {
+                qDebug() << "HeliSITL attitude" << attitude->roll() << attitude->pitch();
+            });
+        }
+    }
     m_uavTalk = new UAVTalk(m_telemetryDevice, m_uavobjectManager);
     if (false) {
         // UAVTalk must be thread safe and for that:

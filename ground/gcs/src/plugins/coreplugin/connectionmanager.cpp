@@ -453,6 +453,9 @@ void ConnectionManager::registerDevice(IConnection *conn, IConnection::device de
  */
 void ConnectionManager::devChanged(IConnection *connection)
 {
+    if (qgetenv("LP_HELI_SITL") == "1" && connection->shortName() != "UDP") {
+        return;
+    }
     if (!ExtensionSystem::PluginManager::instance()->allPluginsLoaded()) {
         connectionBackup.append(connection);
         connect(ExtensionSystem::PluginManager::instance(), SIGNAL(pluginsLoadEnded()), this, SLOT(connectionsCallBack()), Qt::UniqueConnection);
@@ -486,7 +489,12 @@ void ConnectionManager::updateConnectionDropdown()
         // record position in the box in the device
         iter->displayNumber = m_availableDevList->count() - 1;
         m_availableDevList->setItemData(m_availableDevList->count() - 1, iter->getConDescription(), Qt::ToolTipRole);
-        if (!m_ioDev && iter->getConName().startsWith("USB")) {
+        if (qgetenv("LP_HELI_SITL") == "1") {
+            if (!m_ioDev && iter->getConName().startsWith("UDP") && iter->getConName().contains("127.0.0.1")) {
+                m_availableDevList->setCurrentIndex(iter->displayNumber);
+                connectDevice(*iter);
+            }
+        } else if (!m_ioDev && iter->getConName().startsWith("USB")) {
             if (m_mainWindow->generalSettings()->autoConnect() || m_mainWindow->generalSettings()->autoSelect()) {
                 m_availableDevList->setCurrentIndex(m_availableDevList->count() - 1);
             }

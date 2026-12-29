@@ -88,6 +88,9 @@ static uint32_t systemIdentTimeVal = 0;
 #endif /* !defined(PIOS_EXCLUDE_ADVANCED_FEATURES) */
 
 // Private functions
+#ifdef USE_SIM_POSIX
+extern bool heliSimEnabled(void);
+#endif
 static void stabilizationInnerloopTask();
 static void GyroStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev);
 #ifdef REVOLUTION
@@ -114,10 +117,20 @@ void stabilizationInnerloopInit()
     PIOS_DELTATIME_Init(&timeval, UPDATE_EXPECTED, UPDATE_MIN, UPDATE_MAX, UPDATE_ALPHA);
 
     callbackHandle = PIOS_CALLBACKSCHEDULER_Create(&stabilizationInnerloopTask, CALLBACK_PRIORITY, CBTASK_PRIORITY, CALLBACKINFO_RUNNING_STABILIZATION1, STACK_SIZE_BYTES);
-    GyroStateConnectCallback(GyroStateUpdatedCb);
+#ifdef USE_SIM_POSIX
+    if (!heliSimEnabled())
+#endif
+    {
+        GyroStateConnectCallback(GyroStateUpdatedCb);
+    }
 
     // schedule dead calls every FAILSAFE_TIMEOUT_MS to have the watchdog cleared
-    PIOS_CALLBACKSCHEDULER_Schedule(callbackHandle, FAILSAFE_TIMEOUT_MS, CALLBACK_UPDATEMODE_LATER);
+#ifdef USE_SIM_POSIX
+    if (!heliSimEnabled())
+#endif
+    {
+        PIOS_CALLBACKSCHEDULER_Schedule(callbackHandle, FAILSAFE_TIMEOUT_MS, CALLBACK_UPDATEMODE_LATER);
+    }
 
     frame_is_multirotor   = (GetCurrentFrameType() == FRAME_TYPE_MULTIROTOR);
     measuredDterm_enabled = (stabSettings.settings.MeasureBasedDTerm == STABILIZATIONSETTINGS_MEASUREBASEDDTERM_TRUE);
@@ -270,6 +283,11 @@ static void stabilizationInnerloopTask()
     float dT;
     bool multirotor = (GetCurrentFrameType() == FRAME_TYPE_MULTIROTOR); // check if frame is a multirotor
     dT = PIOS_DELTATIME_GetAverageSeconds(&timeval);
+#ifdef USE_SIM_POSIX
+    if (heliSimEnabled()) {
+        dT = 0.002f;
+    }
+#endif
 
     StabilizationStatusOuterLoopData outerLoop;
     StabilizationStatusOuterLoopGet(&outerLoop);
@@ -464,7 +482,12 @@ static void stabilizationInnerloopTask()
             }
         }
     }
-    PIOS_CALLBACKSCHEDULER_Schedule(callbackHandle, FAILSAFE_TIMEOUT_MS, CALLBACK_UPDATEMODE_LATER);
+#ifdef USE_SIM_POSIX
+    if (!heliSimEnabled())
+#endif
+    {
+        PIOS_CALLBACKSCHEDULER_Schedule(callbackHandle, FAILSAFE_TIMEOUT_MS, CALLBACK_UPDATEMODE_LATER);
+    }
 }
 
 
@@ -478,6 +501,13 @@ static void GyroStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev)
     gyro_filtered[1] = gyro_filtered[1] * stabSettings.gyro_alpha + gyroState.y * (1 - stabSettings.gyro_alpha);
     gyro_filtered[2] = gyro_filtered[2] * stabSettings.gyro_alpha + gyroState.z * (1 - stabSettings.gyro_alpha);
 
+#ifdef USE_SIM_POSIX
+    if (heliSimEnabled()) {
+        stabSettings.monitor.gyroupdates++;
+        stabilizationInnerloopTask();
+        return;
+    }
+#endif
     PIOS_CALLBACKSCHEDULER_Dispatch(callbackHandle);
     stabSettings.monitor.gyroupdates++;
 }
@@ -505,3 +535,10 @@ static void AirSpeedUpdatedCb(__attribute__((unused)) UAVObjEvent *ev)
  * @}
  * @}
  */
+
+#ifdef USE_SIM_POSIX
+void heliSimInnerStep(void)
+{
+    GyroStateUpdatedCb(NULL);
+}
+#endif

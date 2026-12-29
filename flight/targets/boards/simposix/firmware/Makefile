@@ -45,6 +45,7 @@ MODULES += FirmwareIAP
 MODULES += StateEstimation
 #MODULES += Sensors/simulated/Sensors
 MODULES += Airspeed
+MODULES += HeliSim
 #MODULES += AltitudeHold # now integrated in Stabilization
 #MODULES += OveroSync
 

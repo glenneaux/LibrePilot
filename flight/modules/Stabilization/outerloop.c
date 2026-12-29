@@ -72,6 +72,9 @@ static bool rollMin  = false;
 static bool rollMax  = false;
 
 // Private functions
+#ifdef USE_SIM_POSIX
+extern bool heliSimEnabled(void);
+#endif
 static void stabilizationOuterloopTask();
 static void GyroStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev);
 static void AttitudeStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev);
@@ -89,8 +92,13 @@ void stabilizationOuterloopInit()
     PIOS_DELTATIME_Init(&timeval, UPDATE_EXPECTED, UPDATE_MIN, UPDATE_MAX, UPDATE_ALPHA);
 
     callbackHandle = PIOS_CALLBACKSCHEDULER_Create(&stabilizationOuterloopTask, CALLBACK_PRIORITY, CBTASK_PRIORITY, CALLBACKINFO_RUNNING_STABILIZATION0, STACK_SIZE_BYTES);
-    GyroStateConnectCallback(GyroStateUpdatedCb);
-    AttitudeStateConnectCallback(AttitudeStateUpdatedCb);
+#ifdef USE_SIM_POSIX
+    if (!heliSimEnabled())
+#endif
+    {
+        GyroStateConnectCallback(GyroStateUpdatedCb);
+        AttitudeStateConnectCallback(AttitudeStateUpdatedCb);
+    }
 }
 
 
@@ -114,6 +122,11 @@ static void stabilizationOuterloopTask()
     float *rateDesiredAxis = &rateDesired.Roll;
     int t;
     float dT    = PIOS_DELTATIME_GetAverageSeconds(&timeval);
+#ifdef USE_SIM_POSIX
+    if (heliSimEnabled()) {
+        dT = 0.008f;
+    }
+#endif
     StabilizationStatusOuterLoopOptions newThrustMode = StabilizationStatusOuterLoopToArray(enabled)[STABILIZATIONSTATUS_OUTERLOOP_THRUST];
     bool reinit = (newThrustMode != previous_mode[STABILIZATIONSTATUS_OUTERLOOP_THRUST]);
 
@@ -383,7 +396,14 @@ static void AttitudeStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev)
 #endif
     // this does not need mutex protection as both eventdispatcher and stabi run in same callback task!
     AttitudeStateGet(&attitude);
-    PIOS_CALLBACKSCHEDULER_Dispatch(callbackHandle);
+#ifdef USE_SIM_POSIX
+    if (heliSimEnabled()) {
+        stabilizationOuterloopTask();
+    } else
+#endif
+    {
+        PIOS_CALLBACKSCHEDULER_Dispatch(callbackHandle);
+    }
 
 #ifndef STABILIZATION_ATTITUDE_DOWNSAMPLED
 }
@@ -406,3 +426,11 @@ static void GyroStateUpdatedCb(__attribute__((unused)) UAVObjEvent *ev)
  * @}
  * @}
  */
+
+#ifdef USE_SIM_POSIX
+void heliSimOuterStep(void)
+{
+    GyroStateUpdatedCb(NULL);
+    AttitudeStateUpdatedCb(NULL);
+}
+#endif
