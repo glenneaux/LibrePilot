@@ -17,7 +17,7 @@ TOOLS_DIR = $$(TOOLS_DIR)
         contains(PYTHON_VER, "Python 2.*") {
             PYTHON = \"python\"
         } else {
-            PYTHON = \"python2\"
+            PYTHON = \"python3\"
         }
     }
 }
